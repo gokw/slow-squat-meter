@@ -46,7 +46,7 @@ h2{margin:0;font-size:22px;line-height:1.2;text-align:center}
 .ring .c b{font-size:96px;line-height:.9}
 .ring .c span{display:block;font-size:18px;font-weight:700}
 .phase{text-align:center;font-size:15px;color:var(--mute)}
-.ring.down{color:var(--act)}.ring.up{color:var(--gold)}.ring .c b{color:var(--ink)}.down .c span{color:var(--act)}.up .c span{color:var(--gold)}
+.ring.down,.ring.holdB{color:var(--act)}.ring.up,.ring.holdT{color:var(--gold)}.ring.ready{color:var(--mute)}.ring .c b{color:var(--ink)}.down .c span,.holdB .c span{color:var(--act)}.up .c span,.holdT .c span{color:var(--gold)}
 .ghost{background:transparent;border:1px solid var(--line)}
 .win{background:var(--gold);color:#1d1916;font-weight:700;font-size:22px;min-height:80px}
 .praise{text-align:center}
@@ -74,6 +74,7 @@ ul.log{list-style:none;margin:0;padding:0}
 .tag{display:inline-block;font-size:12px;border-radius:6px;padding:0 6px;margin-left:4px;background:var(--gold);color:#1d1916}
 .tag.a{background:var(--ate);color:var(--ink)}
 .set{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.tempo{display:flex;gap:8px;flex-wrap:wrap}.tempo label{display:flex;flex-direction:column;font-size:13px;color:var(--mute)}.tempo select{font:inherit;font-size:16px;min-height:44px;padding:4px 8px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
 .step{display:flex;align-items:center;gap:6px}.step b{font-size:28px;width:2.2ch;text-align:center}
 .step button{width:48px}
 .foot{font-size:13px;color:var(--mute);margin-top:10px}
@@ -110,6 +111,10 @@ ul.log{list-style:none;margin:0;padding:0}
       <div class="step"><button id="rMinus" aria-label="減らす">−</button><b class="num" id="reps">10</b><button id="rPlus" aria-label="増やす">＋</button></div>
     </div>
     <div class="set" style="margin-top:8px">
+      <span>テンポ（秒）</span>
+      <div class="tempo"><label>下ろす<select id="tDown"><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option></select></label><label>下で止め<select id="tHoldB"><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label><label>上げる<select id="tUp"><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option></select></label><label>上で止め<select id="tHoldT"><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label></div>
+    </div>
+    <div class="set" style="margin-top:8px">
       <span>1日の目標回数</span>
       <div class="step"><button id="gMinus" aria-label="減らす">−</button><b class="num" id="goal">30</b><button id="gPlus" aria-label="増やす">＋</button></div>
     </div>
@@ -126,10 +131,10 @@ ul.log{list-style:none;margin:0;padding:0}
 <script src="native.js"></script>
 <script>
 {
-const AUDIO = ["awesome", "down", "eight", "five", "four", "goodjob", "great_job", "nice_work", "nine", "one", "proud", "seven", "six", "strong_choice", "ten", "three", "two", "up", "well_done", "you_did_it", "you_won"];
-const SEQ = ['down','ten','nine','eight','seven','six','up','five','four','three','two','one'];
-const LBL = ['↓','10','9','8','7','6','↑','5','4','3','2','1'];
-const BEAT = 1, PER = SEQ.length;
+const AUDIO = ["awesome", "down", "eight", "five", "four", "goodjob", "great_job", "great_work_today", "halfway", "hold", "last_one", "nice_work", "nine", "one", "one_more_set", "proud", "seven", "six", "strong_choice", "ten", "three", "three_more", "two", "up", "well_done", "you_did_it", "you_won"];
+const NUM = ['','one','two','three','four','five','six','seven','eight','nine','ten'];
+const PH = {ready:'まもなく開始', down:'ゆっくり下ろす', holdB:'下で止める', up:'ゆっくり上げる', holdT:'上で止める'};
+const MORE_MS = 15000;
 const P_SQUAT = ['great_job','awesome','well_done','nice_work','goodjob'];
 const P_WIN = ['you_won','strong_choice','you_did_it','proud'];
 const WAIT_MS = 10*60*1000;
@@ -142,7 +147,7 @@ const uid = () => Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const ls = { get(k,d){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; }catch(e){ return d; } }, set(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} } };
 
 let events = ls.get('sq_events', []);
-let settings = Object.assign({reps:10, goal:30, remind:true, remindAt:'20:00'}, ls.get('sq_settings', {}));
+let settings = Object.assign({reps:10, goal:30, remind:true, remindAt:'20:00', tDown:6, tHoldB:2, tUp:6, tHoldT:2}, ls.get('sq_settings', {}));
 let st = {mode:'idle'};
 const pend = ls.get('sq_pending', null);
 if (pend && pend.mode === 'wait') st = pend;
@@ -154,7 +159,7 @@ function delEvent(id){ const e = events.find(x => x.id === id); if (!e) return; 
 
 
 /* ---------- audio ---------- */
-let ctx = null, bufs = null, srcs = [], wake = null;
+let ctx = null, bufs = null, srcs = [], wake = null, ses = null;
 function b64(s){ const b = atob(s), a = new Uint8Array(b.length); for (let i=0;i<b.length;i++) a[i] = b.charCodeAt(i); return a.buffer; }
 async function audio(){
   if (!ctx) { const AC = window.AudioContext || window.webkitAudioContext; ctx = new AC(); }
@@ -166,44 +171,89 @@ function beep(){ if (!ctx) return; [0,0.4].forEach(d => { const o = ctx.createOs
 async function lock(){ try { wake = await navigator.wakeLock.request('screen'); } catch(e){ wake = null; } }
 function unlock(){ try { wake && wake.release(); } catch(e){} wake = null; }
 const pick = a => a[Math.floor(Math.random()*a.length)];
+function beepAt(at){ if (!ctx) return null; const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = 1320; g.gain.setValueAtTime(.25, at); g.gain.exponentialRampToValueAtTime(.001, at+.15); o.connect(g); g.connect(ctx.destination); o.start(at); o.stop(at+.16); return o; }
+const repSec = () => settings.tDown + settings.tHoldB + settings.tUp + settings.tHoldT;
 
 /* ---------- flows ---------- */
+/* 1セットの秒ごとの台本。c = その時点で終わっている回数 */
+function buildSet(N){
+  const d = settings.tDown, hb = settings.tHoldB, u = settings.tUp, ht = settings.tHoldT, L = [];
+  for (let i = 5; i >= 1; i--) L.push({ph:'ready', n:i, len:5, v:NUM[i], rep:1, c:0});
+  for (let r = 1; r <= N; r++) {
+    for (let i = 0; i < d; i++) L.push({ph:'down', n:d-i, len:d, v: i ? NUM[d-i] : 'down', rep:r, c:r-1, first:!i});
+    for (let i = 0; i < hb; i++) L.push({ph:'holdB', n:hb-i, len:hb, v: i ? null : 'hold', rep:r, c:r-1, first:!i});
+    for (let i = 0; i < u; i++) L.push({ph:'up', n:u-i, len:u, v: i ? NUM[u-i] : 'up', rep:r, c:r-1, first:!i});
+    if (r < N) {
+      const left = N - r, w = left === 1 ? 'last_one' : (left === 3 && N >= 6) ? 'three_more' : (r === Math.floor(N/2) && N >= 4) ? 'halfway' : null;
+      for (let i = 0; i < ht; i++) L.push({ph:'holdT', n:ht-i, len:ht, v: i ? null : w, beep: !i && !w, rep:r, c:r, first:!i, word:w});
+    }
+  }
+  return L;
+}
 async function startSquat(urge){
   await audio();
-  const plan = settings.reps, t0 = ctx.currentTime + 1.2;
+  ses = {start: Date.now(), sets: 0, reps: 0, urge: urge || null};
+  startSet();
+}
+function startSet(){
+  if (ctx.state !== 'running') ctx.resume().catch(()=>{});
+  const N = settings.reps, L = buildSet(N), t0 = ctx.currentTime + 0.4;
   srcs = [];
-  for (let r=0;r<plan;r++) for (let b=0;b<PER;b++) { const s = play(SEQ[b], t0 + (r*PER+b)*BEAT); if (s) srcs.push(s); }
-  st = {mode:'squat', plan, t0, urge: urge || null, start: Date.now(), paused:false};
+  L.forEach((x, i) => { const at = t0 + i; const s = x.v ? play(x.v, at) : (x.beep ? beepAt(at) : null); if (s) srcs.push(s); });
+  st = {mode:'squat', L, N, t0, paused:false, lastI:-2};
   lock(); draw(); tick();
 }
-function elapsed(){ return ctx ? (ctx.currentTime - st.t0)/BEAT : 0; }
+function curIndex(){ return Math.floor(ctx.currentTime - st.t0); }
 function tick(){
   if (st.mode !== 'squat') return;
-  const el = elapsed();
-  if (el >= st.plan*PER) return endSquat(true);
+  const el = ctx.currentTime - st.t0, i = Math.floor(el);
+  if (i >= st.L.length) return setDone();
   const ring = $('ring');
   if (ring) {
-    const run = ctx.state === 'running';
-    if (!run && !st.paused) { st.paused = true; draw(); return requestAnimationFrame(tick); }
-    const rep = Math.max(0, Math.floor(el/PER)), b = el < 0 ? -1 : Math.floor(el % PER), f = el < 0 ? 0 : (el % PER)/PER;
-    if (b !== st.lastB) { st.lastB = b; if (b === 0) Native.vibrate(350); else if (b === 6) Native.vibrate([120,80,120]); }
-    $('cnt').textContent = b < 0 ? '準備' : LBL[b];
-    $('ph').textContent = b < 0 ? 'まもなく開始' : (b < 6 ? 'ゆっくり下ろす' : 'ゆっくり上げる');
-    ring.className = 'ring ' + (b < 0 ? '' : b < 6 ? 'down' : 'up');
-    $('arc').style.strokeDashoffset = String(100 - f*100);
-    $('rep').textContent = (rep+1) + ' / ' + st.plan + ' 回目';
+    if (ctx.state !== 'running' && !st.paused) { st.paused = true; draw(); return requestAnimationFrame(tick); }
+    const x = st.L[Math.max(0, i)];
+    if (i !== st.lastI) {
+      st.lastI = i;
+      if (x.first) Native.vibrate(x.ph === 'down' ? 350 : x.ph === 'up' ? [120,80,120] : 80);
+      $('cnt').textContent = x.n;
+      $('ph').textContent = x.word === 'halfway' ? '半分！' : x.word === 'three_more' ? 'あと3回' : x.word === 'last_one' ? 'ラスト1回' : PH[x.ph];
+      ring.className = 'ring ' + x.ph;
+      $('rep').textContent = x.ph === 'ready' ? (ses.sets + 1) + 'セット目 まもなく' : x.rep + ' / ' + st.N + ' 回目 ・ ' + (ses.sets + 1) + 'セット目';
+    }
+    const f = Math.max(0, el - Math.max(0, i));
+    $('arc').style.strokeDashoffset = String(100 - (x.len - x.n + f) / x.len * 100);
   }
   requestAnimationFrame(tick);
 }
-function endSquat(ok){
-  srcs.forEach(s => { try { s.stop(); } catch(e){} }); srcs = [];
-  const done = ok ? st.plan : Math.max(0, Math.floor(elapsed()/PER));
-  if (ctx && ctx.state !== 'running') ctx.resume().catch(()=>{});
+function stopAudio(){ srcs.forEach(s => { try { s.stop(); } catch(e){} }); srcs = []; if (ctx && ctx.state !== 'running') ctx.resume().catch(()=>{}); }
+function setDone(){
+  stopAudio();
+  ses.sets++; ses.reps += st.N;
+  play(pick(P_SQUAT), ctx.currentTime + .05);
+  play('one_more_set', ctx.currentTime + 1.3);
+  Native.vibrate([200,100,200]);
+  st = {mode:'more', until: Date.now() + MORE_MS};
+  draw(); moreTick();
+}
+function moreTick(){
+  if (st.mode !== 'more') return;
+  const left = st.until - Date.now();
+  if (left <= 0) return finishSession();
+  const e = $('mt'); if (e) e.textContent = Math.ceil(left/1000);
+  setTimeout(moreTick, 200);
+}
+function stopSquat(){
+  const i = curIndex(), part = i >= st.L.length ? st.N : (i < 0 ? 0 : st.L[i].c);
+  stopAudio();
+  ses.reps += part;
+  finishSession();
+}
+function finishSession(){
   unlock();
-  const urge = st.urge;
-  addEvent({id:uid(), t:st.start, k:'s', plan:st.plan, done, ok});
-  if (urge) { st = {mode:'ask', urge}; draw(); if (ok) play(pick(P_SQUAT)); return; }
-  if (ok) praise('s', done); else { st = {mode:'idle'}; draw(); }
+  const s = ses; ses = null;
+  if (s.reps > 0) addEvent({id:uid(), t:s.start, k:'s', sets:s.sets, plan:settings.reps, done:s.reps, ok: s.sets > 0});
+  if (s.urge) { st = {mode:'ask', urge:s.urge}; if (s.sets > 0) play('great_work_today'); draw(); return; }
+  if (s.sets > 0) praise('s', s.reps, s.sets); else { st = {mode:'idle'}; draw(); }
 }
 function startWait(urge){
   audio();
@@ -216,9 +266,9 @@ function finishUrge(r){
   addEvent({id:uid(), t:u.t, k:'u', lv:u.lv, m:u.m, r});
   if (r === 'won') praise('u'); else { st = {mode:'ate'}; draw(); setTimeout(() => { if (st.mode === 'ate') { st = {mode:'idle'}; draw(); } }, 2500); }
 }
-function praise(kind, n){
-  st = {mode:'praise', kind, n};
-  if (ctx) play(pick(kind === 'u' ? P_WIN : P_SQUAT), ctx.currentTime + .1);
+function praise(kind, n, sets){
+  st = {mode:'praise', kind, n, sets};
+  if (ctx) play(kind === 'u' ? pick(P_WIN) : 'great_work_today', ctx.currentTime + .1);
   draw();
   setTimeout(() => { if (st.mode === 'praise') { st = {mode:'idle'}; draw(); } }, 3200);
 }
@@ -227,15 +277,16 @@ function praise(kind, n){
 const lvName = ['','弱い','普通','強い'];
 function draw(){
   const m = $('main'), s = st;
-  if (s.mode === 'idle') m.innerHTML = '<button class="big" data-a="squat">スクワット<small>'+settings.reps+'回 ・ 下ろす5秒 / 上げる5秒</small></button><button class="urge" data-a="urge">食べたい！</button>';
+  if (s.mode === 'idle') m.innerHTML = '<button class="big" data-a="squat">スロースクワット<small>'+settings.reps+'回 ・ 1回'+repSec()+'秒（下ろす'+settings.tDown+'・止め'+settings.tHoldB+'・上げる'+settings.tUp+'・止め'+settings.tHoldT+'）</small></button><button class="urge" data-a="urge">食べたい！</button>';
   else if (s.mode === 'urgeLv') m.innerHTML = '<h2>どのくらい食べたい？</h2><div class="row lv">'+[1,2,3].map(l => '<button data-a="lv" data-v="'+l+'" aria-pressed="'+(s.lv===l)+'">'+lvName[l]+'</button>').join('')+'</div><h2>どう対抗する？</h2><button class="big" data-a="uSquat" style="min-height:96px">スクワットで対抗</button><div class="row"><button data-a="uWait">10分待つ</button><button class="ghost" data-a="cancel">やめる</button></div>';
-  else if (s.mode === 'squat') m.innerHTML = '<div class="ring" id="ring"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15.9" fill="none" stroke="var(--line)" stroke-width="2.4"/><circle id="arc" cx="18" cy="18" r="15.9" fill="none" stroke="currentColor" stroke-width="2.4" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100" stroke-linecap="round"/></svg><div class="c"><div><b class="num" id="cnt">準備</b><span id="ph"></span></div></div></div><div class="phase num" id="rep" style="font-size:22px;color:var(--ink)"></div><div class="row"><button data-a="pause">'+(s.paused?'再開':'一時停止')+'</button><button class="ghost" data-a="stop">終了する</button></div>';
+  else if (s.mode === 'squat') m.innerHTML = '<div class="ring" id="ring"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15.9" fill="none" stroke="var(--line)" stroke-width="2.4"/><circle id="arc" cx="18" cy="18" r="15.9" fill="none" stroke="currentColor" stroke-width="2.4" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100" stroke-linecap="round"/></svg><div class="c"><div><b class="num" id="cnt">5</b><span id="ph"></span></div></div></div><div class="phase num" id="rep" style="font-size:22px;color:var(--ink)"></div><div class="row"><button data-a="pause">'+(s.paused?'再開':'一時停止')+'</button><button class="ghost" data-a="stop">終了する</button></div>';
+  else if (s.mode === 'more') m.innerHTML = '<div class="praise"><b class="num">SET '+ses.sets+'!</b><p>ここまで '+ses.sets+'セット・'+ses.reps+'回</p></div><h2>もう1セット、行く？</h2><div class="timer num" id="mt" style="font-size:56px">15</div><button class="big" data-a="next" style="min-height:96px">行く！<small>5秒後にスタート</small></button><button class="ghost" data-a="finish">終わる</button>';
   else if (s.mode === 'wait') m.innerHTML = '<h2>10分だけ待とう</h2><div class="timer num" id="tm"></div><p class="phase">水を飲む・歯をみがく・外の空気を吸う</p><button class="win" data-a="won">もう平気！</button><div class="row"><button data-a="uSquat2">今からスクワット</button><button class="ghost" data-a="ate">食べた</button></div>';
   else if (s.mode === 'ask') m.innerHTML = '<h2>まだ食べたい？</h2><button class="win" data-a="won">食べない！（勝ち）</button><button class="ghost" data-a="ate">食べた</button>';
   else if (s.mode === 'ate') m.innerHTML = '<div class="praise"><p>記録しました。</p><p style="font-weight:400">次は勝てる。スクワットは続けよう。</p></div>';
   else if (s.mode === 'praise') {
     const w = s.kind === 'u';
-    m.innerHTML = '<div class="burst">'+Array.from({length:26},(_,i)=>'<i style="background:'+(i%3?'var(--gold)':'var(--act)')+';--x:'+Math.round(Math.cos(i)*160)+'px;--y:'+Math.round(Math.sin(i*1.7)*150-40)+'px;--r:'+(i*47)+'deg"></i>').join('')+'</div><div class="praise'+(w?' w':'')+'"><b class="num">'+(w?'WIN!':'GREAT!')+'</b><p>'+(w?'食べたいに勝った！':esc(s.n)+'回やりきった！')+'</p><p style="font-weight:400">'+(w?'今週 '+stats().win+' 勝目':'今日 '+stats().today+' 回')+'</p></div><button class="ghost" data-a="home">OK</button>';
+    m.innerHTML = '<div class="burst">'+Array.from({length:26},(_,i)=>'<i style="background:'+(i%3?'var(--gold)':'var(--act)')+';--x:'+Math.round(Math.cos(i)*160)+'px;--y:'+Math.round(Math.sin(i*1.7)*150-40)+'px;--r:'+(i*47)+'deg"></i>').join('')+'</div><div class="praise'+(w?' w':'')+'"><b class="num">'+(w?'WIN!':'GREAT!')+'</b><p>'+(w?'食べたいに勝った！':'おつかれさまでした！ '+esc(s.sets)+'セット・'+esc(s.n)+'回')+'</p><p style="font-weight:400">'+(w?'今週 '+stats().win+' 勝目':'今日 '+stats().today+' 回')+'</p></div><button class="ghost" data-a="home">OK</button>';
   }
   if (s.mode === 'wait') waitTick();
 }
@@ -257,7 +308,9 @@ $('main').addEventListener('click', async ev => {
   else if (a === 'uSquat2') { const u = st.urge; u.m = 's'; ls.set('sq_pending', null); Native.cancel([900]); startSquat(u); }
   else if (a === 'cancel' || a === 'home') { st = {mode:'idle'}; draw(); }
   else if (a === 'pause') { if (st.paused) { await ctx.resume(); st.paused = false; } else { await ctx.suspend(); st.paused = true; } b.textContent = st.paused ? '再開' : '一時停止'; }
-  else if (a === 'stop') endSquat(false);
+  else if (a === 'stop') stopSquat();
+  else if (a === 'next') startSet();
+  else if (a === 'finish') finishSession();
   else if (a === 'won') finishUrge('won');
   else if (a === 'ate') finishUrge('ate');
 });
@@ -291,7 +344,9 @@ function render(){
   $('log').innerHTML = recent.length ? recent.map(e => { const d = new Date(e.t); return '<li><time class="num">'+(d.getMonth()+1)+'/'+d.getDate()+' '+pad(d.getHours())+':'+pad(d.getMinutes())+'</time><span class="t">'+desc(e)+'</span><button data-id="'+esc(e.id)+'">削除</button></li>'; }).join('') : '<li class="empty">まだ記録がありません。まずは1セット。</li>';
 }
 function desc(e){
-  if (e.k === 's') return 'スクワット '+esc(e.done)+(e.ok ? '回' : '/'+esc(e.plan)+'回')+(e.ok ? '<span class="tag">完了</span>' : '<span class="tag a">途中まで</span>');
+  if (e.k === 's') return e.sets != null
+    ? 'スロースクワット '+(e.sets ? esc(e.sets)+'セット・' : '')+esc(e.done)+'回'+(e.ok ? '<span class="tag">完了</span>' : '<span class="tag a">途中まで</span>')
+    : 'スクワット '+esc(e.done)+(e.ok ? '回' : '/'+esc(e.plan)+'回')+(e.ok ? '<span class="tag">完了</span>' : '<span class="tag a">途中まで</span>');
   return '食べたい（'+esc(lvName[e.lv]||'')+'）→ '+(e.m === 's' ? 'スクワット' : '10分待つ')+(e.r === 'won' ? '<span class="tag">勝ち</span>' : '<span class="tag a">食べた</span>');
 }
 $('log').addEventListener('click', ev => {
@@ -327,6 +382,7 @@ $('remOn').onchange = async ev => { settings.remind = ev.target.checked; saveLoc
 $('remAt').onchange = ev => { if (ev.target.value) { settings.remindAt = ev.target.value; saveLocal(); planReminders(); } };
 $('exactBtn').onclick = async () => { await Native.openExactAlarmSetting(); };
 document.addEventListener('visibilitychange', () => { if (!document.hidden) setupRemind(); });
+['tDown','tHoldB','tUp','tHoldT'].forEach(k => { const el = $(k); el.value = settings[k]; el.onchange = () => { settings[k] = +el.value; saveLocal(); if (st.mode === 'idle') draw(); }; });
 function setGoal(n){ settings.goal = Math.min(300, Math.max(5, n)); saveLocal(); render(); planReminders(); }
 $('gMinus').onclick = () => setGoal(settings.goal - 5);
 $('gPlus').onclick = () => setGoal(settings.goal + 5);
@@ -334,9 +390,9 @@ function setReps(n){ settings.reps = Math.min(30, Math.max(1, n)); saveLocal(); 
 $('rMinus').onclick = () => setReps(settings.reps - 1);
 $('rPlus').onclick = () => setReps(settings.reps + 1);
 function csv(){
-  const rows = [['日時','種別','予定回数','実施回数','完了','強さ','対処','結果']];
+  const rows = [['日時','種別','セット数','1セットの回数','合計回数','完了','強さ','対処','結果']];
   events.slice().sort((a,b) => a.t - b.t).forEach(e => { const d = new Date(e.t), t = dk(e.t)+' '+pad(d.getHours())+':'+pad(d.getMinutes());
-    rows.push(e.k === 's' ? [t,'スクワット',e.plan,e.done,e.ok?'完了':'途中','','',''] : [t,'食べたい','','','',lvName[e.lv]||'',e.m==='s'?'スクワット':'10分待つ',e.r==='won'?'勝ち':'食べた']); });
+    rows.push(e.k === 's' ? [t,'スクワット',e.sets ?? '',e.plan,e.done,e.ok?'完了':'途中','','',''] : [t,'食べたい','','','','',lvName[e.lv]||'',e.m==='s'?'スクワット':'10分待つ',e.r==='won'?'勝ち':'食べた']); });
   return rows.map(r => r.join(',')).join('\n');
 }
 $('csvCopy').onclick = async ev => { const b = ev.currentTarget; try { await navigator.clipboard.writeText(csv()); b.textContent = 'コピーしました'; } catch(e) { b.textContent = 'コピーできませんでした'; } setTimeout(() => b.textContent = 'CSVをコピー', 2000); };
