@@ -1,4 +1,4 @@
-# Android用の殻（APK）をビルドして Releases に置く。
+# Android用の殻（APK と Google Play 用の AAB）をビルドして Releases に置く。
 # 中身（docs/）の変更では動かない。殻（app/）を変えたときと、手動実行のときだけ動く。
 name: Android APK
 
@@ -75,10 +75,24 @@ jobs:
           apksigner verify --verbose --print-certs "$APK" | head -8
           cp "$APK" "$RUNNER_TEMP/slow-squat-meter.apk"
 
+      - name: AABをビルド（Google Play用）
+        env:
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+        run: |
+          cd android
+          ./gradlew bundleRelease --no-daemon -q
+          AAB=app/build/outputs/bundle/release/app-release.aab
+          jarsigner -sigalg SHA256withRSA -digestalg SHA-256 \
+            -keystore "$RUNNER_TEMP/release.jks" -storepass "$KS_PASS" -keypass "$KS_PASS" "$AAB" ssm
+          jarsigner -verify "$AAB" | tail -1
+          cp "$AAB" "$RUNNER_TEMP/slow-squat-meter.aab"
+
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: apk-${{ github.run_number }}
           name: APK ${{ github.run_number }}
-          body: スマホで slow-squat-meter.apk をダウンロードしてインストール（上書き更新できます）
-          files: ${{ runner.temp }}/slow-squat-meter.apk
+          body: "APK: スマホで直接インストール用 / AAB: Google Play Console にアップロード用"
+          files: |
+            ${{ runner.temp }}/slow-squat-meter.apk
+            ${{ runner.temp }}/slow-squat-meter.aab
           make_latest: true
