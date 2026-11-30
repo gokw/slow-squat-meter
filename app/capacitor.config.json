@@ -1,0 +1,14 @@
+{
+  "appId": "io.github.gokw.slowsquatmeter",
+  "appName": "スロスクメーター",
+  "webDir": "www",
+  "server": {
+    "url": "https://gokw.github.io/slow-squat-meter/",
+    "errorPath": "offline.html"
+  },
+  "plugins": {
+    "LocalNotifications": {
+      "iconColor": "#f0532d"
+    }
+  }
+}

@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>スロースクワットメーター</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="スロスクメーター">
+<meta name="theme-color" content="#f0532d">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: gym coach — short, loud, warm; praise is the reward
+   IDEA: a gym scoreboard + interval timer on one board
+   PICTURE: the big count ring in the middle is the working tool
+   COLOUR and TYPE: persimmon for effort, gold for wins, ink on warm paper; Barlow Condensed numerals + Noto Sans JP
+   LAYOUT: one column, score strip on top, tool, then history below */
+:root{color-scheme:light dark;--bg:light-dark(#fbf6ef,#151210);--card:light-dark(#fff,#211c19);--ink:light-dark(#1d1916,#f4ede4);--mute:light-dark(#7a6f66,#a99d92);--line:light-dark(#eadfd2,#352d28);--act:#f0532d;--actd:#c63f1f;--gold:#f2b10a;--ate:light-dark(#b9aea4,#5c524b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:560px;margin:0 auto;padding:12px 14px 40px}
+.num{font-family:"Barlow Condensed","Noto Sans JP",sans-serif;font-weight:700;font-variant-numeric:tabular-nums}
+.score{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.score>div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px 10px}
+.score b{display:block;font-size:34px;line-height:1.05}
+.hd{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:4px 2px 10px}.hd h1{font-size:20px;line-height:1.2;margin:0}.hd span{font-size:14px;color:var(--act);font-weight:700}
+.meter{height:6px;border-radius:3px;background:var(--line);margin-top:4px;overflow:hidden}.meter i{display:block;height:100%;width:0;background:var(--act);transition:width .4s}
+.score small{color:var(--mute);font-size:13px;white-space:nowrap}
+.score .unit{font-size:16px;margin-left:2px}
+#main{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:18px;min-height:380px;display:flex;flex-direction:column;justify-content:center;gap:14px;position:relative;overflow:hidden}
+button{font:inherit;color:inherit;border:0;border-radius:16px;min-height:48px;padding:10px 16px;cursor:pointer;background:var(--line)}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.big{background:var(--act);color:#fff;font-size:28px;font-weight:700;min-height:150px;border-radius:22px;box-shadow:0 6px 0 var(--actd)}
+.big:active{transform:translateY(4px);box-shadow:0 2px 0 var(--actd)}
+.big small{display:block;font-size:15px;font-weight:400;opacity:.9}
+.urge{background:transparent;border:2px solid var(--ink);font-size:22px;font-weight:700;min-height:76px}
+.row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1 1 0}
+h2{margin:0;font-size:22px;line-height:1.2;text-align:center}
+.lv button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.ring{position:relative;width:min(240px,62vw);aspect-ratio:1;margin:0 auto}
+.ring svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
+.ring .c{position:absolute;inset:0;display:grid;place-items:center;text-align:center}
+.ring .c b{font-size:96px;line-height:.9}
+.ring .c span{display:block;font-size:18px;font-weight:700}
+.phase{text-align:center;font-size:15px;color:var(--mute)}
+.ring.down{color:var(--act)}.ring.up{color:var(--gold)}.ring .c b{color:var(--ink)}.down .c span{color:var(--act)}.up .c span{color:var(--gold)}
+.ghost{background:transparent;border:1px solid var(--line)}
+.win{background:var(--gold);color:#1d1916;font-weight:700;font-size:22px;min-height:80px}
+.praise{text-align:center}
+.praise b{display:block;font-size:64px;line-height:1;color:var(--act)}
+.praise.w b{color:var(--gold)}
+.praise p{margin:6px 0 0;font-size:18px;font-weight:700}
+.burst{position:absolute;inset:0;pointer-events:none}
+.burst i{position:absolute;left:50%;top:45%;width:10px;height:18px;border-radius:3px;animation:fly 1.1s ease-out forwards}
+@keyframes fly{to{transform:translate(var(--x),var(--y)) rotate(var(--r));opacity:0}}
+@media(prefers-reduced-motion:reduce){.burst{display:none}}
+.timer{font-size:88px;text-align:center;line-height:1}
+section{margin-top:22px}
+section h3{font-size:16px;margin:0 0 8px}
+.bars{display:flex;align-items:flex-end;gap:3px;height:120px;border-bottom:1px solid var(--line)}
+.bars div{flex:1 1 0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;font-size:11px;color:var(--mute)}
+.bars i{display:block;width:100%;border-radius:3px 3px 0 0}
+.lab{display:flex;gap:3px;font-size:11px;color:var(--mute)}.lab span{flex:1 1 0;text-align:center;white-space:nowrap}
+.key{font-size:13px;color:var(--mute);margin-top:6px}.key i{display:inline-block;width:10px;height:10px;border-radius:2px;margin:0 4px 0 10px;vertical-align:-1px}
+ul.log{list-style:none;margin:0;padding:0}
+.log li{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px}
+.log time{color:var(--mute);font-size:13px;white-space:nowrap;width:6.6em;flex:none}
+.log .t{flex:1}
+.log button{min-height:36px;padding:4px 10px;font-size:13px;background:transparent;border:1px solid var(--line)}
+.log button.arm{background:var(--act);color:#fff;border-color:var(--act)}
+.tag{display:inline-block;font-size:12px;border-radius:6px;padding:0 6px;margin-left:4px;background:var(--gold);color:#1d1916}
+.tag.a{background:var(--ate);color:var(--ink)}
+.set{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.step{display:flex;align-items:center;gap:6px}.step b{font-size:28px;width:2.2ch;text-align:center}
+.step button{width:48px}
+.foot{font-size:13px;color:var(--mute);margin-top:10px}
+.empty{color:var(--mute);font-size:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hd"><h1>スロースクワットメーター</h1><span>食べたいに勝つ</span></header>
+  <div class="score" aria-live="polite">
+    <div><small>今日</small><b class="num"><span id="sToday">0</span><span class="unit">/<span id="sGoal">30</span></span></b><div class="meter"><i id="mToday"></i></div></div>
+    <div><small>連続</small><b class="num"><span id="sStreak">0</span><span class="unit">日</span></b></div>
+    <div><small>今週の勝ち</small><b class="num"><span id="sWin">0</span><span class="unit">/<span id="sUrge">0</span></span></b><div class="meter"><i id="mWin" style="background:var(--gold)"></i></div></div>
+  </div>
+  <div id="main"></div>
+
+  <section>
+    <h3>14日間のスクワット回数</h3>
+    <div class="bars" id="cDays"></div><div class="lab" id="lDays"></div>
+  </section>
+  <section>
+    <h3>衝動が来た時間帯（30日）</h3>
+    <div class="bars" id="cHours"></div><div class="lab" id="lHours"></div>
+    <div class="key"><i style="background:var(--gold)"></i>勝った<i style="background:var(--ate)"></i>食べた</div>
+  </section>
+  <section>
+    <h3>記録</h3>
+    <ul class="log" id="log"></ul>
+  </section>
+  <section>
+    <h3>設定と書き出し</h3>
+    <div class="set">
+      <span>1セットの回数</span>
+      <div class="step"><button id="rMinus" aria-label="減らす">−</button><b class="num" id="reps">10</b><button id="rPlus" aria-label="増やす">＋</button></div>
+    </div>
+    <div class="set" style="margin-top:8px">
+      <span>1日の目標回数</span>
+      <div class="step"><button id="gMinus" aria-label="減らす">−</button><b class="num" id="goal">30</b><button id="gPlus" aria-label="増やす">＋</button></div>
+    </div>
+    <div id="remindBox" class="set" style="margin-top:12px">
+      <label class="set"><input type="checkbox" id="remOn" style="width:22px;height:22px"> 目標未達ならリマインド</label>
+      <input type="time" id="remAt" value="20:00" style="font:inherit;font-size:16px;padding:8px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)">
+    </div>
+    <div class="foot" id="remNote"></div>
+    <button id="exactBtn" hidden style="margin-top:8px">時刻どおりに鳴らす設定を開く</button>
+    <div class="row" style="margin-top:10px"><button id="csvSave">CSVを保存</button><button id="csvCopy">CSVをコピー</button></div>
+    <div class="foot" id="sync">記録はこの端末に保存しています。機種変更の前にCSVで書き出してください。</div>
+  </section>
+</div>
+<script src="native.js"></script>
+<script>
+{
+const AUDIO = ["awesome", "down", "eight", "five", "four", "goodjob", "great_job", "nice_work", "nine", "one", "proud", "seven", "six", "strong_choice", "ten", "three", "two", "up", "well_done", "you_did_it", "you_won"];
+const SEQ = ['down','ten','nine','eight','seven','six','up','five','four','three','two','one'];
+const LBL = ['↓','10','9','8','7','6','↑','5','4','3','2','1'];
+const BEAT = 1, PER = SEQ.length;
+const P_SQUAT = ['great_job','awesome','well_done','nice_work','goodjob'];
+const P_WIN = ['you_won','strong_choice','you_did_it','proud'];
+const WAIT_MS = 10*60*1000;
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad = n => String(n).padStart(2,'0');
+const dk = t => { const d = new Date(t); return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()); };
+const mk = t => { const d = new Date(t); return 'm_'+d.getFullYear()+'-'+pad(d.getMonth()+1); };
+const uid = () => Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const ls = { get(k,d){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; }catch(e){ return d; } }, set(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} } };
+
+let events = ls.get('sq_events', []);
+let settings = Object.assign({reps:10, goal:30, remind:true, remindAt:'20:00'}, ls.get('sq_settings', {}));
+let st = {mode:'idle'};
+const pend = ls.get('sq_pending', null);
+if (pend && pend.mode === 'wait') st = pend;
+
+/* ---------- storage ---------- */
+function saveLocal(){ ls.set('sq_events', events); ls.set('sq_settings', settings); }
+function addEvent(e){ events.push(e); saveLocal(); render(); planReminders(); }
+function delEvent(id){ const e = events.find(x => x.id === id); if (!e) return; events = events.filter(x => x.id !== id); saveLocal(); render(); }
+
+
+/* ---------- audio ---------- */
+let ctx = null, bufs = null, srcs = [], wake = null;
+function b64(s){ const b = atob(s), a = new Uint8Array(b.length); for (let i=0;i<b.length;i++) a[i] = b.charCodeAt(i); return a.buffer; }
+async function audio(){
+  if (!ctx) { const AC = window.AudioContext || window.webkitAudioContext; ctx = new AC(); }
+  if (ctx.state !== 'running') { try { await ctx.resume(); } catch(e){} }
+  if (!bufs) { bufs = {}; await Promise.all(AUDIO.map(async k => { try { const r = await fetch('voice/'+k+'.mp3'); bufs[k] = await ctx.decodeAudioData(await r.arrayBuffer()); } catch(e){} })); }
+}
+function play(name, at){ if (!ctx || !bufs || !bufs[name]) return null; const s = ctx.createBufferSource(); s.buffer = bufs[name]; s.connect(ctx.destination); s.start(at || 0); return s; }
+function beep(){ if (!ctx) return; [0,0.4].forEach(d => { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = 880; g.gain.value = .2; o.connect(g); g.connect(ctx.destination); o.start(ctx.currentTime+d); o.stop(ctx.currentTime+d+.25); }); }
+async function lock(){ try { wake = await navigator.wakeLock.request('screen'); } catch(e){ wake = null; } }
+function unlock(){ try { wake && wake.release(); } catch(e){} wake = null; }
+const pick = a => a[Math.floor(Math.random()*a.length)];
+
+/* ---------- flows ---------- */
+async function startSquat(urge){
+  await audio();
+  const plan = settings.reps, t0 = ctx.currentTime + 1.2;
+  srcs = [];
+  for (let r=0;r<plan;r++) for (let b=0;b<PER;b++) { const s = play(SEQ[b], t0 + (r*PER+b)*BEAT); if (s) srcs.push(s); }
+  st = {mode:'squat', plan, t0, urge: urge || null, start: Date.now(), paused:false};
+  lock(); draw(); tick();
+}
+function elapsed(){ return ctx ? (ctx.currentTime - st.t0)/BEAT : 0; }
+function tick(){
+  if (st.mode !== 'squat') return;
+  const el = elapsed();
+  if (el >= st.plan*PER) return endSquat(true);
+  const ring = $('ring');
+  if (ring) {
+    const run = ctx.state === 'running';
+    if (!run && !st.paused) { st.paused = true; draw(); return requestAnimationFrame(tick); }
+    const rep = Math.max(0, Math.floor(el/PER)), b = el < 0 ? -1 : Math.floor(el % PER), f = el < 0 ? 0 : (el % PER)/PER;
+    if (b !== st.lastB) { st.lastB = b; if (b === 0) Native.vibrate(350); else if (b === 6) Native.vibrate([120,80,120]); }
+    $('cnt').textContent = b < 0 ? '準備' : LBL[b];
+    $('ph').textContent = b < 0 ? 'まもなく開始' : (b < 6 ? 'ゆっくり下ろす' : 'ゆっくり上げる');
+    ring.className = 'ring ' + (b < 0 ? '' : b < 6 ? 'down' : 'up');
+    $('arc').style.strokeDashoffset = String(100 - f*100);
+    $('rep').textContent = (rep+1) + ' / ' + st.plan + ' 回目';
+  }
+  requestAnimationFrame(tick);
+}
+function endSquat(ok){
+  srcs.forEach(s => { try { s.stop(); } catch(e){} }); srcs = [];
+  const done = ok ? st.plan : Math.max(0, Math.floor(elapsed()/PER));
+  if (ctx && ctx.state !== 'running') ctx.resume().catch(()=>{});
+  unlock();
+  const urge = st.urge;
+  addEvent({id:uid(), t:st.start, k:'s', plan:st.plan, done, ok});
+  if (urge) { st = {mode:'ask', urge}; draw(); if (ok) play(pick(P_SQUAT)); return; }
+  if (ok) praise('s', done); else { st = {mode:'idle'}; draw(); }
+}
+function startWait(urge){
+  audio();
+  st = {mode:'wait', urge, end: Date.now() + WAIT_MS};
+  ls.set('sq_pending', st); lock(); draw();
+  Native.ensurePermission().then(ok => { if (ok) Native.schedule([{id:900, at:new Date(st.end), title:'10分たちました', body:'まだ食べたい？ 開いて記録しよう'}]); });
+}
+function finishUrge(r){
+  const u = st.urge; ls.set('sq_pending', null); unlock(); Native.cancel([900]);
+  addEvent({id:uid(), t:u.t, k:'u', lv:u.lv, m:u.m, r});
+  if (r === 'won') praise('u'); else { st = {mode:'ate'}; draw(); setTimeout(() => { if (st.mode === 'ate') { st = {mode:'idle'}; draw(); } }, 2500); }
+}
+function praise(kind, n){
+  st = {mode:'praise', kind, n};
+  if (ctx) play(pick(kind === 'u' ? P_WIN : P_SQUAT), ctx.currentTime + .1);
+  draw();
+  setTimeout(() => { if (st.mode === 'praise') { st = {mode:'idle'}; draw(); } }, 3200);
+}
+
+/* ---------- main board ---------- */
+const lvName = ['','弱い','普通','強い'];
+function draw(){
+  const m = $('main'), s = st;
+  if (s.mode === 'idle') m.innerHTML = '<button class="big" data-a="squat">スクワット<small>'+settings.reps+'回 ・ 下ろす5秒 / 上げる5秒</small></button><button class="urge" data-a="urge">食べたい！</button>';
+  else if (s.mode === 'urgeLv') m.innerHTML = '<h2>どのくらい食べたい？</h2><div class="row lv">'+[1,2,3].map(l => '<button data-a="lv" data-v="'+l+'" aria-pressed="'+(s.lv===l)+'">'+lvName[l]+'</button>').join('')+'</div><h2>どう対抗する？</h2><button class="big" data-a="uSquat" style="min-height:96px">スクワットで対抗</button><div class="row"><button data-a="uWait">10分待つ</button><button class="ghost" data-a="cancel">やめる</button></div>';
+  else if (s.mode === 'squat') m.innerHTML = '<div class="ring" id="ring"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15.9" fill="none" stroke="var(--line)" stroke-width="2.4"/><circle id="arc" cx="18" cy="18" r="15.9" fill="none" stroke="currentColor" stroke-width="2.4" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100" stroke-linecap="round"/></svg><div class="c"><div><b class="num" id="cnt">準備</b><span id="ph"></span></div></div></div><div class="phase num" id="rep" style="font-size:22px;color:var(--ink)"></div><div class="row"><button data-a="pause">'+(s.paused?'再開':'一時停止')+'</button><button class="ghost" data-a="stop">終了する</button></div>';
+  else if (s.mode === 'wait') m.innerHTML = '<h2>10分だけ待とう</h2><div class="timer num" id="tm"></div><p class="phase">水を飲む・歯をみがく・外の空気を吸う</p><button class="win" data-a="won">もう平気！</button><div class="row"><button data-a="uSquat2">今からスクワット</button><button class="ghost" data-a="ate">食べた</button></div>';
+  else if (s.mode === 'ask') m.innerHTML = '<h2>まだ食べたい？</h2><button class="win" data-a="won">食べない！（勝ち）</button><button class="ghost" data-a="ate">食べた</button>';
+  else if (s.mode === 'ate') m.innerHTML = '<div class="praise"><p>記録しました。</p><p style="font-weight:400">次は勝てる。スクワットは続けよう。</p></div>';
+  else if (s.mode === 'praise') {
+    const w = s.kind === 'u';
+    m.innerHTML = '<div class="burst">'+Array.from({length:26},(_,i)=>'<i style="background:'+(i%3?'var(--gold)':'var(--act)')+';--x:'+Math.round(Math.cos(i)*160)+'px;--y:'+Math.round(Math.sin(i*1.7)*150-40)+'px;--r:'+(i*47)+'deg"></i>').join('')+'</div><div class="praise'+(w?' w':'')+'"><b class="num">'+(w?'WIN!':'GREAT!')+'</b><p>'+(w?'食べたいに勝った！':esc(s.n)+'回やりきった！')+'</p><p style="font-weight:400">'+(w?'今週 '+stats().win+' 勝目':'今日 '+stats().today+' 回')+'</p></div><button class="ghost" data-a="home">OK</button>';
+  }
+  if (s.mode === 'wait') waitTick();
+}
+function waitTick(){
+  if (st.mode !== 'wait') return;
+  const left = st.end - Date.now();
+  if (left <= 0) { beep(); st = {mode:'ask', urge: st.urge}; ls.set('sq_pending', null); unlock(); draw(); return; }
+  const e = $('tm'); if (e) e.textContent = Math.floor(left/60000) + ':' + pad(Math.floor(left/1000)%60);
+  setTimeout(waitTick, 250);
+}
+$('main').addEventListener('click', async ev => {
+  const b = ev.target.closest('button'); if (!b) return;
+  const a = b.dataset.a;
+  if (a === 'squat') startSquat();
+  else if (a === 'urge') { audio(); st = {mode:'urgeLv', lv:2, t:Date.now()}; draw(); }
+  else if (a === 'lv') { st.lv = +b.dataset.v; draw(); }
+  else if (a === 'uSquat') startSquat({t:st.t, lv:st.lv, m:'s'});
+  else if (a === 'uWait') startWait({t:st.t, lv:st.lv, m:'w'});
+  else if (a === 'uSquat2') { const u = st.urge; u.m = 's'; ls.set('sq_pending', null); Native.cancel([900]); startSquat(u); }
+  else if (a === 'cancel' || a === 'home') { st = {mode:'idle'}; draw(); }
+  else if (a === 'pause') { if (st.paused) { await ctx.resume(); st.paused = false; } else { await ctx.suspend(); st.paused = true; } b.textContent = st.paused ? '再開' : '一時停止'; }
+  else if (a === 'stop') endSquat(false);
+  else if (a === 'won') finishUrge('won');
+  else if (a === 'ate') finishUrge('ate');
+});
+document.addEventListener('visibilitychange', () => { if (!document.hidden && (st.mode === 'squat' || st.mode === 'wait')) lock(); });
+
+/* ---------- stats & history ---------- */
+function stats(){
+  const now = Date.now(), today = dk(now);
+  const d0 = new Date(); d0.setHours(0,0,0,0); d0.setDate(d0.getDate() - ((d0.getDay()+6)%7));
+  const days = new Set(events.filter(e => e.k === 's' && e.done > 0).map(e => dk(e.t)));
+  let streak = 0; const c = new Date(); if (!days.has(today)) c.setDate(c.getDate()-1);
+  while (days.has(dk(c))) { streak++; c.setDate(c.getDate()-1); }
+  const wk = events.filter(e => e.k === 'u' && e.t >= d0.getTime());
+  return { today: events.filter(e => e.k === 's' && dk(e.t) === today).reduce((a,e) => a + e.done, 0), streak, urge: wk.length, win: wk.filter(e => e.r === 'won').length };
+}
+function render(){
+  const s = stats();
+  $('sToday').textContent = s.today; $('sStreak').textContent = s.streak; $('sWin').textContent = s.win; $('sUrge').textContent = s.urge; $('reps').textContent = settings.reps; $('goal').textContent = settings.goal; $('sGoal').textContent = settings.goal;
+  $('mToday').style.width = Math.min(100, s.today/settings.goal*100)+'%'; $('mWin').style.width = (s.urge ? s.win/s.urge*100 : 0)+'%';
+  const days = [];
+  for (let i=13;i>=0;i--) { const d = new Date(); d.setDate(d.getDate()-i); const k = dk(d); days.push({k, d:d.getDate(), v: events.filter(e => e.k === 's' && dk(e.t) === k).reduce((a,e) => a + e.done, 0)}); }
+  const mx = Math.max(10, ...days.map(x => x.v));
+  $('cDays').innerHTML = days.map(x => '<div>'+(x.v ? '<span class="num">'+x.v+'</span>' : '')+'<i style="height:'+(x.v/mx*85)+'%;background:var(--act)"></i></div>').join('');
+  $('lDays').innerHTML = days.map((x,i) => '<span>'+(i%2 ? '' : x.d)+'</span>').join('');
+  const since = Date.now() - 30*864e5, hrs = Array.from({length:24}, () => ({w:0,a:0}));
+  events.filter(e => e.k === 'u' && e.t >= since).forEach(e => { const h = new Date(e.t).getHours(); e.r === 'won' ? hrs[h].w++ : hrs[h].a++; });
+  const hm = Math.max(3, ...hrs.map(h => h.w + h.a));
+  $('cHours').innerHTML = hrs.map(h => '<div><i style="height:'+(h.a/hm*100)+'%;background:var(--ate);border-radius:0"></i><i style="height:'+(h.w/hm*100)+'%;background:var(--gold)"></i></div>').join('').replace(/<i style="height:0%[^>]*><\/i>/g,'');
+  $('lHours').innerHTML = hrs.map((_,i) => '<span>'+(i%3 ? '' : i)+'</span>').join('');
+  const recent = events.slice().sort((a,b) => b.t - a.t).slice(0,30);
+  $('log').innerHTML = recent.length ? recent.map(e => { const d = new Date(e.t); return '<li><time class="num">'+(d.getMonth()+1)+'/'+d.getDate()+' '+pad(d.getHours())+':'+pad(d.getMinutes())+'</time><span class="t">'+desc(e)+'</span><button data-id="'+esc(e.id)+'">削除</button></li>'; }).join('') : '<li class="empty">まだ記録がありません。まずは1セット。</li>';
+}
+function desc(e){
+  if (e.k === 's') return 'スクワット '+esc(e.done)+(e.ok ? '回' : '/'+esc(e.plan)+'回')+(e.ok ? '<span class="tag">完了</span>' : '<span class="tag a">途中まで</span>');
+  return '食べたい（'+esc(lvName[e.lv]||'')+'）→ '+(e.m === 's' ? 'スクワット' : '10分待つ')+(e.r === 'won' ? '<span class="tag">勝ち</span>' : '<span class="tag a">食べた</span>');
+}
+$('log').addEventListener('click', ev => {
+  const b = ev.target.closest('button'); if (!b) return;
+  if (b.classList.contains('arm')) delEvent(b.dataset.id);
+  else { b.classList.add('arm'); b.textContent = '本当に削除'; setTimeout(() => { b.classList.remove('arm'); b.textContent = '削除'; }, 3000); }
+});
+const RIDS = [100,101,102,103,104,105,106];
+async function planReminders(){
+  if (!Native.canNotify) return;
+  await Native.cancel(RIDS);
+  if (!settings.remind) return;
+  const [hh, mm] = settings.remindAt.split(':').map(Number), now = Date.now(), done = stats().today, list = [];
+  for (let i = 0; i < 7; i++) {
+    const at = new Date(); at.setDate(at.getDate()+i); at.setHours(hh, mm, 0, 0);
+    if (at.getTime() <= now) continue;
+    if (i === 0 && done >= settings.goal) continue;
+    const left = settings.goal - (i === 0 ? done : 0);
+    list.push({id:RIDS[i], at, title:'スロースクワットメーター', body: i === 0 && done > 0 ? '今日はあと'+left+'回。いける！' : '今日のスロースクワット、まだです。'+settings.goal+'回いこう'});
+  }
+  await Native.schedule(list);
+}
+async function setupRemind(){
+  $('remOn').checked = settings.remind; $('remAt').value = settings.remindAt;
+  if (!Native.canNotify) { $('remindBox').hidden = true; $('remNote').textContent = 'リマインド通知はAndroidアプリ版で使えます。'; return; }
+  $('csvSave').hidden = true;
+  const ex = await Native.exactAlarm();
+  $('exactBtn').hidden = ex !== 'denied';
+  $('remNote').textContent = ex === 'denied' ? '今は時刻が数分ずれることがあります。下のボタンから「アラームとリマインダー」を許可すると時刻どおりに鳴ります。' : '';
+  if (settings.remind) { await Native.ensurePermission(); planReminders(); }
+}
+$('remOn').onchange = async ev => { settings.remind = ev.target.checked; saveLocal(); if (settings.remind) await Native.ensurePermission(); planReminders(); };
+$('remAt').onchange = ev => { if (ev.target.value) { settings.remindAt = ev.target.value; saveLocal(); planReminders(); } };
+$('exactBtn').onclick = async () => { await Native.openExactAlarmSetting(); };
+document.addEventListener('visibilitychange', () => { if (!document.hidden) setupRemind(); });
+function setGoal(n){ settings.goal = Math.min(300, Math.max(5, n)); saveLocal(); render(); planReminders(); }
+$('gMinus').onclick = () => setGoal(settings.goal - 5);
+$('gPlus').onclick = () => setGoal(settings.goal + 5);
+function setReps(n){ settings.reps = Math.min(30, Math.max(1, n)); saveLocal(); render(); if (st.mode === 'idle') draw(); }
+$('rMinus').onclick = () => setReps(settings.reps - 1);
+$('rPlus').onclick = () => setReps(settings.reps + 1);
+function csv(){
+  const rows = [['日時','種別','予定回数','実施回数','完了','強さ','対処','結果']];
+  events.slice().sort((a,b) => a.t - b.t).forEach(e => { const d = new Date(e.t), t = dk(e.t)+' '+pad(d.getHours())+':'+pad(d.getMinutes());
+    rows.push(e.k === 's' ? [t,'スクワット',e.plan,e.done,e.ok?'完了':'途中','','',''] : [t,'食べたい','','','',lvName[e.lv]||'',e.m==='s'?'スクワット':'10分待つ',e.r==='won'?'勝ち':'食べた']); });
+  return rows.map(r => r.join(',')).join('\n');
+}
+$('csvCopy').onclick = async ev => { const b = ev.currentTarget; try { await navigator.clipboard.writeText(csv()); b.textContent = 'コピーしました'; } catch(e) { b.textContent = 'コピーできませんでした'; } setTimeout(() => b.textContent = 'CSVをコピー', 2000); };
+$('csvSave').onclick = () => { const name = 'squat_'+dk(Date.now())+'.csv', data = '\ufeff'+csv();
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], {type:'text/csv'})); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
+if ('serviceWorker' in navigator && location.protocol === 'https:' && !Native.isApp) navigator.serviceWorker.register('sw.js').catch(()=>{});
+
+render(); draw(); setupRemind();
+}
+</script>
+</body>
+</html>

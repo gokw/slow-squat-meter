@@ -1,0 +1,18 @@
+{
+  "name": "slow-squat-meter-app",
+  "private": true,
+  "description": "スロースクワットメーターのAndroid用の殻（中身は GitHub Pages の docs/ を読み込む）",
+  "scripts": {
+    "add": "cap add android",
+    "sync": "cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "8.6.3",
+    "@capacitor/core": "8.6.3",
+    "@capacitor/local-notifications": "8.3.1"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "4.0.0",
+    "@capacitor/cli": "8.6.3"
+  }
+}
