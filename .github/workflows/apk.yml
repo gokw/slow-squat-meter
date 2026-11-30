@@ -35,13 +35,13 @@ jobs:
 
       - name: 署名鍵の確認
         env:
-          KS_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
-          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_B64 || vars.ANDROID_KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS || vars.ANDROID_KEYSTORE_PASS }}
         run: |
           [ -n "$KS_B64" ] || echo "::error::Repository secret ANDROID_KEYSTORE_B64 が見つかりません（Settings → Secrets and variables → Actions → Secrets タブ）"
           [ -n "$KS_PASS" ] || echo "::error::Repository secret ANDROID_KEYSTORE_PASS が見つかりません"
           [ -n "$KS_B64" ] && [ -n "$KS_PASS" ] || exit 1
-          echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          echo "$KS_B64" | tr -d ' \r\n' | base64 -d > "$RUNNER_TEMP/release.jks"
 
       - run: npm ci
 
@@ -61,7 +61,7 @@ jobs:
 
       - name: APKをビルド
         env:
-          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS || vars.ANDROID_KEYSTORE_PASS }}
         run: |
           npx cap build android --androidreleasetype APK \
             --keystorepath "$RUNNER_TEMP/release.jks" --keystorepass "$KS_PASS" \
