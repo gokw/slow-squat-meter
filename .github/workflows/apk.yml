@@ -63,12 +63,16 @@ jobs:
         env:
           KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
         run: |
-          npx cap build android --androidreleasetype APK \
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          export PATH="$BT:$PATH"
+          echo "build-tools: $BT"
+          npx cap build android --androidreleasetype APK --signing-type apksigner \
             --keystorepath "$RUNNER_TEMP/release.jks" --keystorepass "$KS_PASS" \
             --keystorealias ssm --keystorealiaspass "$KS_PASS"
           APK=$(find android/app/build/outputs/apk -name '*.apk' | grep -v unsigned | head -1)
           [ -n "$APK" ] || APK=$(find android/app/build/outputs/apk -name '*.apk' | head -1)
           echo "built: $APK"
+          apksigner verify --verbose --print-certs "$APK" | head -8
           cp "$APK" "$RUNNER_TEMP/slow-squat-meter.apk"
 
       - uses: softprops/action-gh-release@v2
