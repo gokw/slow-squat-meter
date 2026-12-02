@@ -52,7 +52,7 @@ echo "$WORDS" | while IFS='|' read -r name text; do
   [ -z "$name" ] && continue
   echo "$text" | python3 -m piper -m en-us-libritts-high.onnx -s "$SPEAKER" -f "$name.wav" 2>/dev/null
   # 前後の無音を削って mp3 に
-  ffmpeg -y -loglevel error -i "$name.wav" \
+  ffmpeg -nostdin -y -loglevel error -i "$name.wav" \
     -af "silenceremove=start_periods=1:start_threshold=-45dB,areverse,silenceremove=start_periods=1:start_threshold=-45dB,areverse" \
     -b:a 96k "$OUT/$name.mp3"
   printf '%-18s %ss\n' "$name" "$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$OUT/$name.mp3")"
