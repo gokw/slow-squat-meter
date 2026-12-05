@@ -15,6 +15,7 @@ docs/                 本体（Web）。GitHub Pages（main /docs）で https://
 app/                  Android の殻（Capacitor 8）。server.url で Pages を読み込むだけ
 .github/workflows/apk.yml   app/ か workflow の変更で APK と AAB をビルド → Releases（apk-N）
 tools/voice/generate.sh     音声の作り直し
+play/                 Play 掲載用の画像（フィーチャーグラフィック）
 PLAY.md               Google Play テスト（内部・クローズド）の手順・入力内容・掲載文・リリースノート
 ```
 

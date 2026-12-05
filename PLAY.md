@@ -7,6 +7,7 @@
 | AAB | Releases の最新 → `slow-squat-meter.aab` |
 | プライバシーポリシーURL | https://gokw.github.io/slow-squat-meter/privacy.html |
 | アイコン 512×512 | `docs/icon-512.png` |
+| フィーチャーグラフィック 1024×500 | `play/feature-graphic.png`（元は `play/feature-graphic.html`。Playwright で 1024×500 を撮影） |
 | スクリーンショット | スマホで撮影（縦、2枚以上） |
 | テスターのGoogleアカウントのメールアドレス | 自分＋配りたい人 |
 
