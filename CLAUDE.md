@@ -15,7 +15,7 @@ docs/                 本体（Web）。GitHub Pages（main /docs）で https://
 app/                  Android の殻（Capacitor 8）。server.url で Pages を読み込むだけ
 .github/workflows/apk.yml   app/ か workflow の変更で APK と AAB をビルド → Releases（apk-N）
 tools/voice/generate.sh     音声の作り直し
-PLAY.md               Google Play 内部テストの手順・入力内容・掲載文
+PLAY.md               Google Play テスト（内部・クローズド）の手順・入力内容・掲載文・リリースノート
 ```
 
 ## 守ること（設計方針）
@@ -60,7 +60,7 @@ PLAY.md               Google Play 内部テストの手順・入力内容・掲�
 ## 残タスク
 
 1. （済）声を LibriTTS 話者 0 に差し替え。
-2. Google Play 内部テスト：デベロッパー登録は済み。アプリ作成 → 内部テストに AAB（Releases 最新）をアップロード → 必須項目（PLAY.md）→ 自分の端末で動作確認。
-   Play 版は Google の鍵で署名し直されるので、手元の APK 版はアンインストールが必要（記録は CSV で退避）。
+2. （済）Google Play 内部テスト：公開し、自分の端末で Play 版を確認済み。
+5. クローズドテストへ移行（手順とリリースノートは PLAY.md 6章）→ 12人・14日 → 製品版へのアクセスを申請。
 3. 実機で 6-2-6-2 のテンポ・声・振動・通知を確認して調整。
-4. 一般公開は個人アカウントの「12人・14日のクローズドテスト」条件があるため当面しない。
+4. 一般公開は個人アカウントの「12人・14日のクローズドテスト」条件を満たしてから。
