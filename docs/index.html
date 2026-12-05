@@ -115,6 +115,10 @@ ul.log{list-style:none;margin:0;padding:0}
       <div class="tempo"><label>下ろす<select id="tDown"><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option></select></label><label>下で止め<select id="tHoldB"><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label><label>上げる<select id="tUp"><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option></select></label><label>上で止め<select id="tHoldT"><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label></div>
     </div>
     <div class="set" style="margin-top:8px">
+      <span>セット間インターバル</span>
+      <select id="rest" style="font:inherit;font-size:16px;padding:8px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)"><option value="10">10秒</option><option value="15">15秒</option><option value="20">20秒</option><option value="30">30秒</option><option value="45">45秒</option><option value="60">60秒</option><option value="90">90秒</option><option value="120">120秒</option></select>
+    </div>
+    <div class="set" style="margin-top:8px">
       <span>1日の目標回数</span>
       <div class="step"><button id="gMinus" aria-label="減らす">−</button><b class="num" id="goal">30</b><button id="gPlus" aria-label="増やす">＋</button></div>
     </div>
@@ -135,7 +139,6 @@ ul.log{list-style:none;margin:0;padding:0}
 const AUDIO = ["awesome", "down", "eight", "five", "four", "goodjob", "great_job", "great_work_today", "halfway", "hold", "last_one", "nice_work", "nine", "one", "one_more_set", "proud", "seven", "six", "strong_choice", "ten", "three", "three_more", "two", "up", "well_done", "you_did_it", "you_won"];
 const NUM = ['','one','two','three','four','five','six','seven','eight','nine','ten'];
 const PH = {ready:'まもなく開始', down:'ゆっくり下ろす', holdB:'下で止める', up:'ゆっくり上げる', holdT:'上で止める'};
-const MORE_MS = 15000;
 const P_SQUAT = ['great_job','awesome','well_done','nice_work','goodjob'];
 const P_WIN = ['you_won','strong_choice','you_did_it','proud'];
 const WAIT_MS = 10*60*1000;
@@ -148,7 +151,7 @@ const uid = () => Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const ls = { get(k,d){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; }catch(e){ return d; } }, set(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} } };
 
 let events = ls.get('sq_events', []);
-let settings = Object.assign({reps:10, goal:30, remind:true, remindAt:'20:00', tDown:6, tHoldB:2, tUp:6, tHoldT:2}, ls.get('sq_settings', {}));
+let settings = Object.assign({reps:10, goal:30, remind:true, remindAt:'20:00', tDown:6, tHoldB:2, tUp:6, tHoldT:2, rest:15}, ls.get('sq_settings', {}));
 let st = {mode:'idle'};
 const pend = ls.get('sq_pending', null);
 if (pend && pend.mode === 'wait') st = pend;
@@ -233,7 +236,7 @@ function setDone(){
   play(pick(P_SQUAT), ctx.currentTime + .05);
   play('one_more_set', ctx.currentTime + 1.3);
   Native.vibrate([200,100,200]);
-  st = {mode:'more', until: Date.now() + MORE_MS};
+  st = {mode:'more', until: Date.now() + settings.rest*1000};
   draw(); moreTick();
 }
 function moreTick(){
@@ -278,10 +281,10 @@ function praise(kind, n, sets){
 const lvName = ['','弱い','普通','強い'];
 function draw(){
   const m = $('main'), s = st;
-  if (s.mode === 'idle') m.innerHTML = '<button class="big" data-a="squat">スロースクワット<small>'+settings.reps+'回 ・ 1回'+repSec()+'秒（下ろす'+settings.tDown+'・止め'+settings.tHoldB+'・上げる'+settings.tUp+'・止め'+settings.tHoldT+'）</small></button><button class="urge" data-a="urge">食べたい！</button>';
+  if (s.mode === 'idle') m.innerHTML = '<button class="big" data-a="squat">スロースクワット<small>'+settings.reps+'回 ・ 1回'+repSec()+'秒（下ろす'+settings.tDown+'・止め'+settings.tHoldB+'・上げる'+settings.tUp+'・止め'+settings.tHoldT+'）</small></button><button class="urge" data-a="urge">何か食べたい、、、</button>';
   else if (s.mode === 'urgeLv') m.innerHTML = '<h2>どのくらい食べたい？</h2><div class="row lv">'+[1,2,3].map(l => '<button data-a="lv" data-v="'+l+'" aria-pressed="'+(s.lv===l)+'">'+lvName[l]+'</button>').join('')+'</div><h2>どう対抗する？</h2><button class="big" data-a="uSquat" style="min-height:96px">スクワットで対抗</button><div class="row"><button data-a="uWait">10分待つ</button><button class="ghost" data-a="cancel">やめる</button></div>';
   else if (s.mode === 'squat') m.innerHTML = '<div class="ring" id="ring"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15.9" fill="none" stroke="var(--line)" stroke-width="2.4"/><circle id="arc" cx="18" cy="18" r="15.9" fill="none" stroke="currentColor" stroke-width="2.4" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100" stroke-linecap="round"/></svg><div class="c"><div><b class="num" id="cnt">5</b><span id="ph"></span></div></div></div><div class="phase num" id="rep" style="font-size:22px;color:var(--ink)"></div><div class="row"><button data-a="pause">'+(s.paused?'再開':'一時停止')+'</button><button class="ghost" data-a="stop">終了する</button></div>';
-  else if (s.mode === 'more') m.innerHTML = '<div class="praise"><b class="num">SET '+ses.sets+'!</b><p>ここまで '+ses.sets+'セット・'+ses.reps+'回</p></div><h2>もう1セット、行く？</h2><div class="timer num" id="mt" style="font-size:56px">15</div><button class="big" data-a="next" style="min-height:96px">行く！<small>5秒後にスタート</small></button><button class="ghost" data-a="finish">終わる</button>';
+  else if (s.mode === 'more') m.innerHTML = '<div class="praise"><b class="num">SET '+ses.sets+'!</b><p>ここまで '+ses.sets+'セット・'+ses.reps+'回</p></div><h2>もう1セット、行く？</h2><div class="timer num" id="mt" style="font-size:56px">'+settings.rest+'</div><button class="big" data-a="next" style="min-height:96px">行く！<small>5秒後にスタート</small></button><button class="ghost" data-a="finish">終わる</button>';
   else if (s.mode === 'wait') m.innerHTML = '<h2>10分だけ待とう</h2><div class="timer num" id="tm"></div><p class="phase">水を飲む・歯をみがく・外の空気を吸う</p><button class="win" data-a="won">もう平気！</button><div class="row"><button data-a="uSquat2">今からスクワット</button><button class="ghost" data-a="ate">食べた</button></div>';
   else if (s.mode === 'ask') m.innerHTML = '<h2>まだ食べたい？</h2><button class="win" data-a="won">食べない！（勝ち）</button><button class="ghost" data-a="ate">食べた</button>';
   else if (s.mode === 'ate') m.innerHTML = '<div class="praise"><p>記録しました。</p><p style="font-weight:400">次は勝てる。スクワットは続けよう。</p></div>';
@@ -383,7 +386,7 @@ $('remOn').onchange = async ev => { settings.remind = ev.target.checked; saveLoc
 $('remAt').onchange = ev => { if (ev.target.value) { settings.remindAt = ev.target.value; saveLocal(); planReminders(); } };
 $('exactBtn').onclick = async () => { await Native.openExactAlarmSetting(); };
 document.addEventListener('visibilitychange', () => { if (!document.hidden) setupRemind(); });
-['tDown','tHoldB','tUp','tHoldT'].forEach(k => { const el = $(k); el.value = settings[k]; el.onchange = () => { settings[k] = +el.value; saveLocal(); if (st.mode === 'idle') draw(); }; });
+['tDown','tHoldB','tUp','tHoldT','rest'].forEach(k => { const el = $(k); el.value = settings[k]; el.onchange = () => { settings[k] = +el.value; saveLocal(); if (st.mode === 'idle') draw(); }; });
 function setGoal(n){ settings.goal = Math.min(300, Math.max(5, n)); saveLocal(); render(); planReminders(); }
 $('gMinus').onclick = () => setGoal(settings.goal - 5);
 $('gPlus').onclick = () => setGoal(settings.goal + 5);
