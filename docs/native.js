@@ -10,6 +10,8 @@
  * Native.cancel(ids)      予約を取り消す
  * Native.exactAlarm()     時刻どおりに鳴らせるか（'granted' | 'denied' | 'na'）
  * Native.openExactAlarmSetting() 時刻どおりに鳴らす設定画面を開く
+ * Native.onLaunch(cb)     ショートカットからの起動を知らせる。cb('choi')
+ *                         アプリ：アイコン長押し（ssm://choi）／ブラウザ：manifest の shortcuts（?choi=1）
  */
 (function () {
   const C = window.Capacitor;
@@ -19,6 +21,11 @@
     try { LN = (C.Plugins && C.Plugins.LocalNotifications) || C.registerPlugin('LocalNotifications'); } catch (e) { LN = null; }
   }
   const has = name => !!(LN && typeof LN[name] === 'function');
+  let APP = null;
+  if (isApp) {
+    try { APP = (C.Plugins && C.Plugins.App) || C.registerPlugin('App'); } catch (e) { APP = null; }
+  }
+  const actionOf = url => /choi/.test(String(url || '')) ? 'choi' : null;
 
   window.Native = {
     isApp,
@@ -51,6 +58,17 @@
     },
     async openExactAlarmSetting() {
       if (has('changeExactNotificationSetting')) { try { await LN.changeExactNotificationSetting(); } catch (e) {} }
+    },
+    onLaunch(cb) {
+      // 起動時の分は1回だけ（再読み込みで繰り返さない）
+      const once = a => { if (!a) return; try { if (sessionStorage.getItem('ssm_launch')) return; sessionStorage.setItem('ssm_launch', '1'); } catch (e) {} cb(a); };
+      if (APP) {
+        try { APP.getLaunchUrl().then(r => once(actionOf(r && r.url))).catch(() => {}); } catch (e) {}
+        try { APP.addListener('appUrlOpen', e => { const a = actionOf(e && e.url); if (a) cb(a); }); } catch (e) {}
+      } else if (/[?&]choi=1/.test(location.search)) {
+        try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) {}
+        cb('choi');
+      }
     }
   };
 })();
