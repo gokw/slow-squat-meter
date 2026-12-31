@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- アイコン長押しのショートカット。apk.yml で android/app/src/main/res/ にコピーする。
+     起動URL ssm://choi は native.js（Native.onLaunch）で受け取る。 -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="choi"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_choi_short"
+        android:shortcutLongLabel="@string/shortcut_choi_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="io.github.gokw.slowsquatmeter"
+            android:targetClass="io.github.gokw.slowsquatmeter.MainActivity"
+            android:data="ssm://choi" />
+    </shortcut>
+</shortcuts>

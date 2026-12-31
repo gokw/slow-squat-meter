@@ -13,6 +13,7 @@ docs/                 本体（Web）。GitHub Pages（main /docs）で https://
   voice/*.mp3         音声（Piper で生成）
   privacy.html        プライバシーポリシー（Play に登録済みのURL）
 app/                  Android の殻（Capacitor 8）。server.url で Pages を読み込むだけ
+  native-res/         Android の res に足すファイル（アイコン長押しのショートカット）。apk.yml でコピー
 .github/workflows/apk.yml   app/ か workflow の変更で APK と AAB をビルド → Releases（apk-N）
 tools/voice/generate.sh     音声の作り直し
 play/                 Play 掲載用の画像（フィーチャーグラフィック）
@@ -24,7 +25,8 @@ PLAY.md               Google Play テスト（内部・クローズド）の手�
 - **見た目と処理は docs/ だけで完結させる。** push → 再読み込みで反映。APK の入れ直しはアプリ機能を増やすときだけ。
 - **Capacitor にはいつでも乗り換えられるように。** Capacitor を触るのは `docs/native.js` だけ。index.html から `window.Capacitor` を直接呼ばない。
   新しいアプリ機能は native.js に関数を足し、ブラウザでは何もしない（または代替動作）ようにする。
-- 画面は1つ。モード（idle / urgeLv / squat / more / wait / ask / praise / ate）でメインエリアだけ切り替える。
+- 画面はホーム・記録（#log）・設定（#settings）の3つを index.html の中で切り替える（hash で、戻るボタン対応）。右上の ≡ メニューから記録・設定・CSV・プライバシー／クレジット。
+- ホームのメインエリアはモード（idle / urgeLv / squat / more / wait / ask / praise / ate / choiReady）で切り替える。グラフ（7/14/30/90日、`settings.range`）はホームに残す。
 - 記録は端末内の localStorage（`sq_events`, `sq_settings`, 10分待ち中は `sq_pending`）。外部送信しない（プライバシーポリシーと Play のデータセーフティの前提）。
 - 外部へ送信する機能を足すなら、privacy.html と Play のデータセーフティも直す。
 
@@ -35,6 +37,13 @@ PLAY.md               Google Play テスト（内部・クローズド）の手�
 - セット後「One more set?」→ インターバル（既定15秒、設定で変更可）待つ。行く → 5秒カウントダウンで次セット。終わる／無回答 → Great work today! と「おつかれさまでした！」。
 - 音声は Web Audio で開始時に1セット分を予約再生（秒刻みが正確）。`buildSet()` が秒ごとの台本。
 - 記録は1回の実施ごとに `{k:'s', sets, plan, done, ok}`。
+
+## ちょいスク
+
+- 回数を決めずに始め、「ここで終わる」まで続く（テンポ・声・5秒カウントダウンは通常と同じ、毎回上で止めてピッ、「もう1セット？」なし）。音声は20回分ずつ予約し、残り60秒で次を足す（`extendChoi`）。
+- 記録は `{k:'s', c:1, sets:0, plan:0, done}`。今日の回数・連続・グラフに含める。
+- 起動：ホームのボタン／アイコン長押し（アプリ：`app/native-res/xml/shortcuts.xml` の `ssm://choi` を `@capacitor/app` で受ける）／ブラウザのホーム画面アイコン長押し（manifest の shortcuts、`?choi=1`）。窓口は `Native.onLaunch`。
+- 声がすぐ出せない（自動再生の制限）ときは「スタート」ボタンを出す（choiReady）。
 
 ## 何か食べたい、、、（旧「食べたい！」）
 
